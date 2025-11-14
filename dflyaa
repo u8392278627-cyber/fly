@@ -1,0 +1,104 @@
+-- Simple Fly Script for Roblox (LocalScript)
+-- Place this in StarterPlayer > StarterPlayerScripts
+
+local player = game.Players.LocalPlayer
+local mouse = player:GetMouse()
+local flying = false
+local flySpeed = 50 -- Adjust speed here
+local bodyVelocity
+local bodyGyro
+
+-- Toggle fly with 'E'
+mouse.KeyDown:Connect(function(key)
+    if key:lower() == "e" then
+        flying = not flying
+        if flying then
+            enableFly()
+        else
+            disableFly()
+        end
+    end
+end)
+
+function enableFly()
+    local character = player.Character or player.CharacterAdded:Wait()
+    local humanoid = character:WaitForChild("Humanoid")
+    local rootPart = character:WaitForChild("HumanoidRootPart")
+
+    -- Create BodyVelocity and BodyGyro
+    bodyVelocity = Instance.new("BodyVelocity")
+    bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+    bodyVelocity.MaxForce = Vector3.new(40000, 40000, 40000)
+    bodyVelocity.Parent = rootPart
+
+    bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.P = 9000
+    bodyGyro.MaxTorque = Vector3.new(400000, 400000, 400000)
+    bodyGyro.CFrame = rootPart.CFrame
+    bodyGyro.Parent = rootPart
+
+    -- Fly loop
+    spawn(function()
+        while flying and character and character:FindFirstChild("HumanoidRootPart") do
+            local moveDirection = Vector3.new(0, 0, 0)
+            local camera = workspace.CurrentCamera
+            local camLook = camera.CFrame.LookVector
+
+            -- Forward/Backward
+            if mouse.KeyDown == Enum.KeyCode.W then
+                moveDirection = moveDirection + camLook
+            end
+            if mouse.KeyDown == Enum.KeyCode.S then
+                moveDirection = moveDirection - camLook
+            end
+
+            -- Left/Right
+            if mouse.KeyDown == Enum.KeyCode.A then
+                moveDirection = moveDirection - camera.CFrame.RightVector
+            end
+            if mouse.KeyDown == Enum.KeyCode.D then
+                moveDirection = moveDirection + camera.CFrame.RightVector
+            end
+
+            -- Up/Down (Space and Left Ctrl)
+            if mouse.KeyDown == Enum.KeyCode.Space then
+                moveDirection = moveDirection + Vector3.new(0, 1, 0)
+            end
+            if mouse.KeyDown == Enum.KeyCode.LeftControl then
+                moveDirection = moveDirection - Vector3.new(0, 1, 0)
+            end
+
+            -- Apply velocity
+            if moveDirection.Magnitude > 0 then
+                moveDirection = moveDirection.Unit
+            end
+            bodyVelocity.Velocity = moveDirection * flySpeed
+
+            -- Face direction of movement
+            if moveDirection.Magnitude > 0 then
+                bodyGyro.CFrame = CFrame.new(Vector3.new(0,0,0), moveDirection)
+            end
+
+            wait()
+        end
+    end)
+end
+
+function disableFly()
+    if bodyVelocity then
+        bodyVelocity:Destroy()
+        bodyVelocity = nil
+    end
+    if bodyGyro then
+        bodyGyro:Destroy()
+        bodyGyro = nil
+    end
+end
+
+-- Clean up on character reset
+player.CharacterAdded:Connect(function()
+    if flying then
+        disableFly()
+        flying = false
+    end
+end)
